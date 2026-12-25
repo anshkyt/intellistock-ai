@@ -1,484 +1,199 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Stock Analysis Dashboard</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
-            color: #333;
-        }
-
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-
-        header {
-            text-align: center;
-            color: white;
-            margin-bottom: 40px;
-            animation: fadeInDown 0.6s ease;
-        }
-
-        header h1 {
-            font-size: 2.5rem;
-            margin-bottom: 10px;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
-        }
-
-        header p {
-            font-size: 1.1rem;
-            opacity: 0.9;
-        }
-
-        .search-container {
-            background: white;
-            padding: 30px;
-            border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-            margin-bottom: 30px;
-            animation: fadeInUp 0.6s ease;
-        }
-
-        .search-box {
-            display: flex;
-            gap: 15px;
-            align-items: center;
-        }
-
-        .search-box input {
-            flex: 1;
-            padding: 15px 20px;
-            font-size: 1.1rem;
-            border: 2px solid #e0e0e0;
-            border-radius: 10px;
-            outline: none;
-            transition: all 0.3s ease;
-            text-transform: uppercase;
-        }
-
-        .search-box input:focus {
-            border-color: #667eea;
-            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-        }
-
-        .search-box button {
-            padding: 15px 40px;
-            font-size: 1.1rem;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border: none;
-            border-radius: 10px;
-            cursor: pointer;
-            transition: transform 0.2s ease, box-shadow 0.3s ease;
-            font-weight: 600;
-        }
-
-        .search-box button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
-        }
-
-        .search-box button:active {
-            transform: translateY(0);
-        }
-
-        .search-box button:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-            transform: none;
-        }
-
-        .loading {
-            text-align: center;
-            padding: 40px;
-            color: white;
-            font-size: 1.2rem;
-            animation: pulse 1.5s ease-in-out infinite;
-        }
-
-        .error {
-            background: #ff5252;
-            color: white;
-            padding: 20px;
-            border-radius: 10px;
-            text-align: center;
-            margin-bottom: 20px;
-            animation: shake 0.5s ease;
-        }
-
-        .results-container {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 30px;
-            animation: fadeIn 0.6s ease;
-        }
-
-        .card {
-            background: white;
-            padding: 30px;
-            border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-        }
-
-        .card h2 {
-            color: #667eea;
-            margin-bottom: 20px;
-            font-size: 1.5rem;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .rsi-value {
-            font-size: 3rem;
-            font-weight: bold;
-            text-align: center;
-            margin: 20px 0;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-
-        .recommendation {
-            text-align: center;
-            padding: 15px;
-            border-radius: 10px;
-            font-size: 1.2rem;
-            font-weight: 600;
-            margin-top: 20px;
-        }
-
-        .recommendation.buy {
-            background: #4caf50;
-            color: white;
-        }
-
-        .recommendation.sell {
-            background: #ff5252;
-            color: white;
-        }
-
-        .recommendation.hold {
-            background: #ffc107;
-            color: #333;
-        }
-
-        .weekly-data {
-            grid-column: 1 / -1;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 20px;
-        }
-
-        th {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 15px;
-            text-align: left;
-            font-weight: 600;
-        }
-
-        td {
-            padding: 15px;
-            border-bottom: 1px solid #e0e0e0;
-        }
-
-        tr:hover {
-            background: #f5f5f5;
-        }
-
-        .positive {
-            color: #4caf50;
-            font-weight: 600;
-        }
-
-        .negative {
-            color: #ff5252;
-            font-weight: 600;
-        }
-
-        .hidden {
-            display: none;
-        }
-
-        @keyframes fadeInDown {
-            from {
-                opacity: 0;
-                transform: translateY(-20px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        @keyframes fadeInUp {
-            from {
-                opacity: 0;
-                transform: translateY(20px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-            }
-            to {
-                opacity: 1;
-            }
-        }
-
-        @keyframes pulse {
-            0%, 100% {
-                opacity: 1;
-            }
-            50% {
-                opacity: 0.5;
-            }
-        }
-
-        @keyframes shake {
-            0%, 100% { transform: translateX(0); }
-            25% { transform: translateX(-10px); }
-            75% { transform: translateX(10px); }
-        }
-
-        @media (max-width: 768px) {
-            .results-container {
-                grid-template-columns: 1fr;
-            }
-
-            .search-box {
-                flex-direction: column;
-            }
-
-            .search-box button {
-                width: 100%;
-            }
-
-            header h1 {
-                font-size: 2rem;
-            }
-
-            table {
-                font-size: 0.9rem;
-            }
-
-            th, td {
-                padding: 10px;
-            }
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IntelliStock AI · Market dashboard</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1014;color:#f3f6f7;font:15px "Segoe UI",system-ui,sans-serif;--lime:#c0f875;--line:#293239;--soft:#a0afb9;font-variant-numeric:tabular-nums}
+main,nav{width:min(1120px,92%);margin:auto}
+header{border-bottom:1px solid var(--line);background:#10161b}
+nav,form,.row,.brand,.range{display:flex;align-items:center;gap:12px}
+nav,.row{justify-content:space-between;flex-wrap:wrap}
+nav{padding:18px 0}
+.brand{font-weight:700;font-size:21px;letter-spacing:-.8px;gap:6px}
+.brand b,.positive{color:var(--lime)}
+.logo{display:flex;align-items:end;gap:3px;transform:skew(-12deg);margin-right:8px}
+.logo i{background:var(--lime);width:6px;height:13px;border-radius:2px}
+.logo i:nth-child(2){height:21px}.logo i:last-child{height:29px}
+button,input{font:inherit;border:none;color:inherit;background:none;min-width:0}
+button{cursor:pointer;font-size:13px;font-weight:600;padding:9px 14px;border-radius:7px}
+button:hover,button[aria-pressed=true]{background:#303b42;color:white}
+form,.range{border:1px solid var(--line);background:#0c1216;padding:4px;border-radius:10px;gap:3px}
+input{padding:6px 12px;width:230px;text-transform:uppercase}
+input::placeholder{text-transform:none;color:var(--soft)}
+form button,form button:hover{background:var(--lime);color:#16240b}
+.shortcuts{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:24px 0 32px;color:var(--soft);font-size:13px}
+.shortcuts button{padding:6px 11px;border:1px solid var(--line)}
+.shortcuts span{margin-right:8px}
+h1,h2,p{margin:0}h1{font-size:35px;letter-spacing:-1px}h2{font-size:17px;letter-spacing:-.3px}
+p,small,.range,th,footer{color:var(--soft);font-size:13px;font-weight:400}
+p{margin-top:6px;line-height:1.55}
+#price{font-size:32px;font-weight:600;letter-spacing:-1px}
+#delta{margin-left:10px;font-size:15px}
+.negative,#message{color:#ff958c}
+#message:empty{display:none}#message{margin-bottom:22px}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(290px,1fr);gap:18px;margin:24px 0 18px}
+article{background:#131b21;border:1px solid var(--line);padding:23px;border-radius:16px;min-width:0}
+.range button{padding:5px 10px}
+canvas{display:block;width:100%;height:214px;margin-top:12px}
+#point{display:block;min-height:20px}
+.gauge{width:216px;height:108px;margin:35px auto 12px;position:relative;overflow:hidden}
+.arc{height:216px;border-radius:50%;background:conic-gradient(from 270deg,#82bfff 0 15%,#62717b 15% 35%,#ffa781 35% 50%,transparent 50%);mask:radial-gradient(transparent 59%,black 60%)}
+#needle{position:absolute;bottom:0;width:50%;height:4px;background:linear-gradient(to right,white 18%,transparent 18%);transform-origin:right center}
+#score{position:absolute;bottom:0;width:100%;text-align:center;font-size:40px;font-weight:600}
+#signal{text-align:center;font-weight:600;margin-bottom:22px}
+.history{overflow:auto;margin-top:12px}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}
+td,th{text-align:right;padding:13px 9px;border-top:1px solid var(--line)}
+th{border:0}td:first-child,th:first-child{text-align:left;padding-left:0}
+footer{padding:18px 0 35px}
+@media(max-width:780px){.grid{grid-template-columns:1fr}article{padding:16px}form{width:100%}input{flex:1}.shortcuts{margin:15px 0 22px}.shortcuts span{display:none}.shortcuts button{padding:6px 8px}h1{font-size:28px}#price{font-size:26px}}
+</style>
 </head>
 <body>
-    <div class="container">
-        <header>
-            <h1>Stock Analysis Dashboard</h1>
-            <p>Real-time RSI Analysis & Weekly Performance Tracking</p>
-        </header>
+<header><nav>
+<div class="brand"><span class="logo"><i></i><i></i><i></i></span>IntelliStock <b>AI</b></div>
+<form><input required maxlength="24" aria-label="Ticker symbol" placeholder="Search ticker, e.g. AAPL" autocomplete="off"><button>Analyze ↗</button></form>
+</nav></header>
+<main>
+<div class="shortcuts"><span>Quick look</span><button>AAPL</button><button>NVDA</button><button>MSFT</button><button>TSLA</button><button>AMZN</button></div>
+<p id="message" role="status">Loading market data…</p>
+<section hidden>
+<div class="row"><div><h1></h1><p id="company"></p></div><div><span id="price"></span><strong id="delta"></strong><p id="asof"></p></div></div>
+<div class="grid">
+<article><div class="row"><h2>Adjusted close</h2><div class="range"><button data-count="5">5D</button><button data-count="10">10D</button><button data-count="31">1M</button></div></div>
+<canvas aria-label="Adjusted closing prices by trading session" role="img"></canvas><small id="point"></small></article>
+<article><div class="row"><h2>Relative strength</h2><small>RSI · 14</small></div>
+<div class="gauge"><div class="arc"></div><div id="needle"></div><div id="score"></div></div>
+<div id="signal"></div><p>Based on the last 14 daily price changes. Values below 30 are labeled oversold and above 70 overbought.</p></article>
+</div>
+<article><div class="row"><h2>Trading history</h2><small>Latest 7 sessions</small></div>
+<div class="history"><table><thead><tr><th>Date</th><th>High</th><th>Low</th><th>Midpoint</th><th>Close</th><th>High change</th></tr></thead><tbody></tbody></table></div>
+<p>High change compares each session’s high with the previous session’s high.</p></article>
+<footer>Yahoo Finance · Adjusted daily prices may be delayed. The latest session may still be in progress.</footer>
+</section>
+</main>
+<script>
+const find = selector => document.querySelector(selector);
+const canvas = find('canvas');
+const format = value => value.toLocaleString('en-US',{minimumFractionDigits:2, maximumFractionDigits:4});
+const percent = value => value == null ? '—' : (value > 0 ? '+' : '') + value.toFixed(2) + '%';
+const color = value => value == null ? '' : value < 0 ? 'negative' : 'positive';
+const dateLabel = day => new Date(day+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
+let historyRows = [];
+let count = 31;
+let requestId = 0;
 
-        <div class="search-container">
-            <div class="search-box">
-                <input 
-                    type="text" 
-                    id="stockSymbol" 
-                    placeholder="Enter stock symbol (e.g., AAPL, TSLA, MSFT)"
-                    maxlength="10"
-                >
-                <button id="searchBtn" onclick="fetchStockData()">Analyze</button>
-            </div>
-        </div>
+function draw(pointer) {
+  if (!historyRows.length || !canvas.clientWidth) return;
+  const rows = historyRows.slice(-count);
+  const width = canvas.clientWidth;
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = width * ratio;
+  canvas.height = 214 * ratio;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(ratio,ratio);
+  const closes = rows.map(row => row.close);
+  const low = Math.min(...closes);
+  const span = Math.max(...closes) - low || 1;
+  const end = width - 76;
+  const step = end / Math.max(rows.length-1,1);
+  const y = price => 177 - (price-low)*155/span;
+  ctx.font = '12px Segoe UI, sans-serif';
+  ctx.fillStyle = '#a0afb9';
+  for (let i=0;i<=4;i++) {
+    const value = low + i*span/4;
+    ctx.fillText(format(value),end+9,y(value)+4);
+    ctx.fillRect(0,y(value),end,0.18);
+  }
+  ctx.fillText(dateLabel(rows[0].date),0,205);
+  if(rows.length>1) ctx.fillText(dateLabel(rows.at(-1).date),end-38,205);
+  const line = closes.at(-1) >= closes[0] ? '#c0f875' : '#ff958c';
+  ctx.beginPath();
+  closes.forEach((price,index)=>ctx.lineTo(index*step,y(price)));
+  ctx.strokeStyle=line;
+  ctx.lineWidth=2.5;
+  ctx.stroke();
+  ctx.lineTo((rows.length-1)*step,184);
+  ctx.lineTo(0,184);
+  const fill=ctx.createLinearGradient(0,0,0,184);
+  fill.addColorStop(0,line+'55');
+  fill.addColorStop(1,line+'00');
+  ctx.fillStyle=fill;
+  ctx.fill();
+  const index = pointer == null ? rows.length-1 : Math.max(0,Math.min(rows.length-1,Math.round(pointer/step)));
+  ctx.beginPath();
+  ctx.arc(index*step,y(closes[index]),4,0,2*Math.PI);
+  ctx.fillStyle=line;
+  ctx.fill();
+  find('#point').textContent=rows[index].date+'  ·  '+format(closes[index]);
+  document.querySelectorAll('[data-count]').forEach(button=>button.setAttribute('aria-pressed',Number(button.dataset.count)===count));
+}
 
-        <div id="loadingIndicator" class="loading hidden">
-            <p>⏳ Fetching stock data...</p>
-        </div>
+function render(data) {
+  historyRows=data.history;
+  const [latest,previous]=data.daily;
+  const change=previous?.close ? (latest.close/previous.close-1)*100 : null;
+  find('h1').textContent=data.symbol;
+  find('#company').textContent=[data.name,data.exchange,data.currency].filter(Boolean).join(' · ');
+  find('#price').textContent=format(latest.close);
+  find('#delta').textContent=percent(change);
+  find('#delta').className=color(change);
+  find('#asof').textContent=latest.date+' · Daily close change';
+  const score=data.rsi.latest_rsi;
+  find('#score').textContent=score?.toFixed(2) ?? '—';
+  find('#signal').textContent=score==null?'Insufficient movement or history':score<30?'Oversold':score>70?'Overbought':'Neutral';
+  find('#needle').hidden=score==null;
+  find('#needle').style.transform='rotate('+score*1.8+'deg)';
+  const body=find('tbody');
+  body.replaceChildren();
+  for(const row of data.daily) {
+    const tr=body.insertRow();
+    tr.insertCell().textContent=row.date;
+    for(const field of ['high','low','average','close']) tr.insertCell().textContent=format(row[field]);
+    const cell=tr.insertCell();
+    cell.textContent=percent(row.percent_change);
+    cell.className=color(row.percent_change);
+  }
+  find('section').hidden=false;
+  draw();
+}
 
-        <div id="errorMessage" class="error hidden"></div>
-
-        <div id="results" class="results-container hidden">
-            <div class="card">
-                <h2>📊 RSI Indicator</h2>
-                <div class="rsi-value" id="rsiValue">--</div>
-                <div class="recommendation" id="recommendation"></div>
-                <div style="margin-top: 20px; color: #666; font-size: 0.9rem; text-align: center;">
-                    <p>RSI < 30: Oversold (Buy Signal)</p>
-                    <p>RSI > 70: Overbought (Sell Signal)</p>
-                    <p>30-70: Neutral (Hold)</p>
-                </div>
-            </div>
-
-            <div class="card">
-                <h2>💰 Current Stock Info</h2>
-                <div style="margin-top: 20px;">
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 15px; padding: 15px; background: #f5f5f5; border-radius: 8px;">
-                        <span style="font-weight: 600;">Symbol:</span>
-                        <span id="symbolDisplay" style="font-weight: bold; color: #667eea;">--</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 15px; padding: 15px; background: #f5f5f5; border-radius: 8px;">
-                        <span style="font-weight: 600;">Latest High:</span>
-                        <span id="latestHigh">--</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 15px; padding: 15px; background: #f5f5f5; border-radius: 8px;">
-                        <span style="font-weight: 600;">Latest Low:</span>
-                        <span id="latestLow">--</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; padding: 15px; background: #f5f5f5; border-radius: 8px;">
-                        <span style="font-weight: 600;">Average:</span>
-                        <span id="latestAvg">--</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="card weekly-data">
-                <h2>📅 Weekly Performance (Last 7 Days)</h2>
-                <div style="overflow-x: auto;">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Date</th>
-                                <th>High</th>
-                                <th>Low</th>
-                                <th>Average</th>
-                                <th>% Change</th>
-                            </tr>
-                        </thead>
-                        <tbody id="weeklyTableBody">
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        document.getElementById('stockSymbol').addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') {
-                fetchStockData();
-            }
-        });
-
-        async function fetchStockData() {
-            const symbol = document.getElementById('stockSymbol').value.trim().toUpperCase();
-            
-            if (!symbol) {
-                showError('Please enter a stock symbol');
-                return;
-            }
-
-            document.getElementById('results').classList.add('hidden');
-            document.getElementById('errorMessage').classList.add('hidden');
-            
-            document.getElementById('loadingIndicator').classList.remove('hidden');
-            document.getElementById('searchBtn').disabled = true;
-
-            try {
-                const response = await fetch(`/api/stock/${symbol}`);
-                const data = await response.json();
-
-                if (!response.ok) {
-                    throw new Error(data.error || 'Failed to fetch stock data');
-                }
-
-                displayResults(symbol, data);
-            } catch (error) {
-                showError(error.message);
-            } finally {
-                document.getElementById('loadingIndicator').classList.add('hidden');
-                document.getElementById('searchBtn').disabled = false;
-            }
-        }
-
-        function displayResults(symbol, data) {
-            document.getElementById('rsiValue').textContent = data.rsi.latest_rsi.toFixed(2);
-            
-            const recommendationEl = document.getElementById('recommendation');
-            recommendationEl.textContent = data.rsi.recommendation;
-            recommendationEl.className = 'recommendation';
-            
-            if (data.rsi.recommendation.includes('Buy')) {
-                recommendationEl.classList.add('buy');
-            } else if (data.rsi.recommendation.includes('Sell')) {
-                recommendationEl.classList.add('sell');
-            } else {
-                recommendationEl.classList.add('hold');
-            }
-
-            document.getElementById('symbolDisplay').textContent = symbol;
-
-            if (data.daily && data.daily.length > 0) {
-                const latest = data.daily[0];
-                document.getElementById('latestHigh').textContent = `$${latest.high.toFixed(2)}`;
-                document.getElementById('latestLow').textContent = `$${latest.low.toFixed(2)}`;
-                document.getElementById('latestAvg').textContent = `$${latest.average.toFixed(2)}`;
-            }
-
-            const tableBody = document.getElementById('weeklyTableBody');
-            tableBody.innerHTML = '';
-
-            data.daily.forEach(day => {
-                const row = document.createElement('tr');
-                
-                const changeClass = day.percent_change > 0 ? 'positive' : 
-                                   day.percent_change < 0 ? 'negative' : '';
-                const changeSymbol = day.percent_change > 0 ? '▲' : 
-                                    day.percent_change < 0 ? '▼' : '';
-                
-                row.innerHTML = `
-                    <td><strong>${formatDate(day.date)}</strong></td>
-                    <td>$${day.high.toFixed(2)}</td>
-                    <td>$${day.low.toFixed(2)}</td>
-                    <td>$${day.average.toFixed(2)}</td>
-                    <td class="${changeClass}">
-                        ${day.percent_change !== null ? 
-                          `${changeSymbol} ${Math.abs(day.percent_change).toFixed(2)}%` : 
-                          'N/A'}
-                    </td>
-                `;
-                
-                tableBody.appendChild(row);
-            });
-
-            document.getElementById('results').classList.remove('hidden');
-        }
-
-        function formatDate(dateString) {
-            const date = new Date(dateString);
-            return date.toLocaleDateString('en-US', { 
-                month: 'short', 
-                day: 'numeric', 
-                year: 'numeric' 
-            });
-        }
-
-        function showError(message) {
-            const errorEl = document.getElementById('errorMessage');
-            errorEl.textContent = `Error: ${message}`;
-            errorEl.classList.remove('hidden');
-            
-            setTimeout(() => {
-                errorEl.classList.add('hidden');
-            }, 5000);
-        }
-    </script>
+async function analyze(symbol) {
+  const id=++requestId;
+  find('#message').textContent='Loading '+symbol+'…';
+  find('section').hidden=true;
+  try {
+    const response=await fetch('/api/stock/'+encodeURIComponent(symbol));
+    const data=await response.json();
+    if(id!==requestId) return;
+    if(!response.ok) {
+      find('#message').textContent=data.error;
+      return;
+    }
+    render(data);
+    find('#message').textContent='';
+    find('input').value='';
+  } catch {
+    if(id===requestId) find('#message').textContent='Unable to load prices. Please try again.';
+  }
+}
+find('form').onsubmit=event=>{
+  event.preventDefault();
+  const symbol=find('input').value.trim().toUpperCase();
+  if(symbol) analyze(symbol);
+};
+document.querySelectorAll('.shortcuts button').forEach(button=>button.onclick=()=>analyze(button.textContent));
+document.querySelectorAll('[data-count]').forEach(button=>button.onclick=()=>{
+  count=Number(button.dataset.count);
+  draw();
+});
+canvas.onpointermove=event=>draw(event.offsetX);
+canvas.onpointerleave=()=>draw();
+window.onresize=()=>draw();
+analyze('AAPL');
+</script>
 </body>
 </html>

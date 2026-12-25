@@ -1,103 +1,92 @@
-from flask import Flask, render_template, jsonify, request
-from datetime import datetime, timedelta
-import yfinance as yf
-import pandas as pd
+import json
+import re
+from datetime import datetime, timezone
+from urllib.error import HTTPError
+from urllib.parse import quote
+from urllib.request import Request, urlopen
+
+from flask import Flask, jsonify, render_template
 
 app = Flask(__name__)
+
 
 @app.route("/")
 def index():
     return render_template("index.html")
 
-@app.route("/api/stock/<symbol>", methods=["GET"])
-def get_stock_data(symbol):
-    try:
-        stock = yf.Ticker(symbol)
-        hist = stock.history(period="1mo", interval="1d")
-        
-        if hist.empty:
-            return jsonify({"error": f"No data found for symbol: {symbol}"}), 404
-        
-        rsi_value = calculate_rsi(hist['Close'].values)
-        if rsi_value is None:
-            return jsonify({"error": "Unable to calculate RSI"}), 500
-        
-        recommendation = give_recommendation(rsi_value)
-        
-        weekly_data = get_weekly_data(hist)
-        
-        response_data = {
-            "rsi": {
-                "latest_rsi": rsi_value,
-                "recommendation": recommendation,
-            },
-            "daily": weekly_data,
-        }
-        return jsonify(response_data)
-    
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
 
 def calculate_rsi(prices, period=14):
-    """
-    Calculate RSI from price data
-    """
-    if len(prices) < period + 1:
+    if len(prices) <= period:
         return None
-    deltas = pd.Series(prices).diff()
-    
-    gains = deltas.where(deltas > 0, 0)
-    losses = -deltas.where(deltas < 0, 0)
-    
-    avg_gain = gains.rolling(window=period).mean()
-    avg_loss = losses.rolling(window=period).mean()
-    
-    rs = avg_gain / avg_loss
-    rsi = 100 - (100 / (1 + rs))
-    
-    return round(rsi.iloc[-1], 2)
+    window = prices[-period - 1:]
+    changes = [b - a for a, b in zip(window, window[1:])]
+    movement = sum(abs(change) for change in changes)
+    if not movement:
+        return None
+    return round(100 * sum(max(change, 0) for change in changes) / movement, 2)
+
 
 def give_recommendation(rsi):
-    """
-    Generate trading recommendation based on RSI value
-    """
+    if rsi is None:
+        return "Unavailable"
     if rsi < 30:
         return "Buy (Oversold)"
-    elif rsi > 70:
+    if rsi > 70:
         return "Sell (Overbought)"
     return "Hold (Neutral)"
 
-def get_weekly_data(hist):
-    """
-    Extract last 7 days of stock data
-    """
-    last_7_days = hist.tail(7)
-    
-    weekly_data = []
-    previous_high = None
-    
-    for date, row in last_7_days.iterrows():
-        high = row['High']
-        low = row['Low']
-        average = (high + low) / 2
-        
-        if previous_high is not None:
-            percent_change = ((high - previous_high) / previous_high) * 100
-        else:
-            percent_change = None
-        
-        weekly_data.append({
-            "date": date.strftime("%Y-%m-%d"),
-            "high": float(high),
-            "low": float(low),
-            "average": float(average),
-            "percent_change": float(percent_change) if percent_change is not None else None,
-        })
-        
-        previous_high = high
-    
-    weekly_data.reverse()
-    return weekly_data
+
+def history(symbol):
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{quote(symbol)}?range=1mo&interval=1d"
+    request = Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urlopen(request, timeout=9) as response:
+        chart = json.load(response)["chart"]
+    if not chart.get("result"):
+        return {}, []
+    result = chart["result"][0]
+    meta = result["meta"]
+    indicators = result["indicators"]
+    prices = indicators["quote"][0]
+    adjusted = indicators.get("adjclose", [{}])[0].get("adjclose") or prices["close"]
+    sessions = {}
+    for stamp, high, low, close, adj in zip(result.get("timestamp", []), prices["high"],
+                                            prices["low"], prices["close"], adjusted):
+        if None in (high, low, close) or not close:
+            continue
+        factor = adj / close if adj is not None else 1
+        day = datetime.fromtimestamp(stamp + meta.get("gmtoffset", 0), timezone.utc).date().isoformat()
+        sessions[day] = dict(date=day, high=high * factor, low=low * factor,
+                             average=(high + low) * factor / 2, close=close * factor)
+    return meta, list(sessions.values())
+
+
+@app.route("/api/stock/<symbol>")
+def get_stock_data(symbol):
+    symbol = symbol.strip().upper()
+    if not re.fullmatch(r"[A-Z0-9^][A-Z0-9.^=-]{0,23}", symbol):
+        return jsonify(error="Enter a valid ticker symbol."), 400
+    try:
+        meta, rows = history(symbol)
+    except HTTPError as error:
+        if error.code == 404:
+            return jsonify(error="Ticker not found. Check the symbol."), 404
+        return jsonify(error="Market data is temporarily unavailable. Try again shortly."), 503
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        return jsonify(error="Could not retrieve prices. Try again shortly."), 503
+    if not rows:
+        return jsonify(error="No recent prices found for this ticker."), 404
+    rsi = calculate_rsi([row["close"] for row in rows])
+    previous = None
+    for row in rows:
+        row["percent_change"] = (row["high"] / previous - 1) * 100 if previous else None
+        previous = row["high"]
+    response = jsonify(symbol=symbol, name=meta.get("shortName") or symbol,
+                       currency=meta.get("currency", ""), exchange=meta.get("exchangeName", ""),
+                       rsi=dict(latest_rsi=rsi, recommendation=give_recommendation(rsi)),
+                       daily=rows[-7:][::-1], history=rows)
+    response.headers["Cache-Control"] = "public, s-maxage=300, stale-while-revalidate=600"
+    return response
+
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run()
